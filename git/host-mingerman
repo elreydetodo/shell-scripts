@@ -1,4 +1,4 @@
-; Martin's git identity on cubulus. git/config includes git/host, and on the
+; Mark's git identity on cubulus. git/config includes git/host, and on the
 ; machine whose short host name is cubulus, git/install.sh links git/host to
 ; this file.
 ;
