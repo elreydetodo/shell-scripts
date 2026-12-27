@@ -1,4 +1,4 @@
-; Mark's git identity. git/config includes git/host, and git/install.sh links
+; Mark's git identity. git/config includes git/host, and git/install.py links
 ; git/host to this file on the machine whose short host name ends this file's
 ; name.
 ;

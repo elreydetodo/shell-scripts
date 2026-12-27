@@ -123,6 +123,7 @@ class SelectionTest(ScriptTest):
 
     def test_unknown_names(self):
         self.assertIn("nonesuch", self.run_script(".", "--only", "nonesuch", status=2))
+        self.assertIn("no name given", self.run_script(".", "--only", "", status=2))
         self.assertIn("--nonesuch", self.run_script(".", "--nonesuch", status=2))
         self.assertIn("--nonesuch", self.run_script("tmux", "--nonesuch", status=2))
 
@@ -159,21 +160,39 @@ class BrewTest(ScriptTest):
         """Returns the packages in one list, separated by spaces."""
         return " ".join((self.repo / f"brew/{name}.txt").read_text().split())
 
-    def test_named_lists(self):
-        self.run_script("brew", "extras", "leaves")
+    def test_only_installs_in_the_usual_order(self):
+        self.run_script("brew", "--only", "extras,leaves")
         self.assertEqual(
-            [f"brew install {self.packages(name)}" for name in ("extras", "leaves")],
+            [f"brew install {self.packages(name)}" for name in ("leaves", "extras")],
             self.calls("brew install"),
         )
 
     def test_a_failure_does_not_stop_the_rest(self):
         (self.stand_ins / "failing").write_text("wget\n")
-        self.run_script("brew", "leaves", "extras", status=1)
+        self.run_script("brew", "--only", "leaves,extras", status=1)
         self.assertEqual(2, len(self.calls("brew install")))
+
+    def test_new_machine(self):
+        # Hide the Homebrew of the machine that runs the test, and have the
+        # Homebrew installer put the stand-in back.
+        library = self.repo / "lib.py"
+        library.write_text(library.read_text().replace('/bin/brew"', '/bin/no-brew"'))
+        (self.stand_ins / "brew").rename(self.stand_ins / "new-brew")
+        self.add_command("curl", "exit 22")
+        self.run_script("brew", "--only", "leaves", status=1)
+        self.assertEqual([], self.calls("brew"))
+        self.add_command("curl", """echo 'mv "$STAND_INS/new-brew" "$STAND_INS/brew"'""")
+        self.run_script("brew", "--only", "leaves")
+        self.assertEqual([f"brew install {self.packages('leaves')}"], self.calls("brew"))
 
 
 class FormulaTest(ScriptTest):
     """Installing the tool that a script sets up."""
+
+    def test_a_failure_does_not_stop_the_rest(self):
+        (self.stand_ins / "failing").write_text("git\n")
+        self.run_script("git", status=1)
+        self.assertEqual(["brew install git", "brew install git-delta"], self.calls("brew install"))
 
     def test_missing_formula_is_installed(self):
         self.run_script("tmux")
@@ -274,6 +293,10 @@ class ZshTest(ScriptTest):
         self.assertEqual([], self.calls("git"))
         self.assertIn(".oh-my-zsh exists", self.run_script("zsh"))
         self.assertEqual(1, len(self.calls("curl")))
+
+    def test_failed_download(self):
+        self.add_command("curl", "exit 22")
+        self.assertNotIn("installer --keep-zshrc", self.run_script("zsh", status=1))
 
     def test_p10k(self):
         self.run_script("zsh", "--p10k")

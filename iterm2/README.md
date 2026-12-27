@@ -1,6 +1,6 @@
 # iTerm2
 
-[iTerm2](https://iterm2.com/) is the terminal we use. `iterm2/install.sh`
+[iTerm2](https://iterm2.com/) is the terminal we use. `iterm2/install.py`
 installs it with Homebrew, unless it is already in `/Applications` or
 `~/Applications`. Two files in `iterm2/` hold its settings.
 
@@ -30,7 +30,7 @@ updates the values in `settings.sh`, and adds a line for any general setting
 that changed since its last run. Write a comment for each added line. The first
 run on a machine only records the settings, so later changes can be found.
 
-`iterm2/install.sh` links the profile and runs `settings.sh`. To do the same by
+`iterm2/install.py` links the profile and runs `settings.sh`. To do the same by
 hand:
 
 ```

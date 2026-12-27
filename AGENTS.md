@@ -21,8 +21,9 @@ leave the rest as they are.
 
 ## Changing the scripts
 
-- `install.sh`, `lib.sh` and each directory's `install.sh` run under `sh`. Keep them free of bash and
-  zsh features, and run `shellcheck -s sh` on any you change.
+- `install.py`, `lib.py` and each directory's `install.py` need Python 3.9 and only its standard
+  library. A new Mac has nothing newer until they have run.
+- Run `shellcheck -s sh` on a `.sh` script you change, apart from the ones in `zsh/`, which are zsh.
 - A script MUST be safe to run again, and `--dry-run` MUST NOT change anything.
 - Run the tests with `python3 -m unittest discover tests`. They touch nothing outside a temporary
   directory. Run them under `/usr/bin/python3` too, the oldest Python the repository supports.

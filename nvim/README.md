@@ -1,6 +1,6 @@
 # Neovim
 
-`nvim/install.sh` links this directory as `~/.config/nvim`, where Neovim finds
+`nvim/install.py` links this directory as `~/.config/nvim`, where Neovim finds
 `init.lua`. It installs Neovim with Homebrew too.
 
 ```

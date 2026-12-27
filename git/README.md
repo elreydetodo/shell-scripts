@@ -9,7 +9,7 @@ mkdir -p ~/.config
 ln -s $(pwd)/git ~/.config/git
 ```
 
-`git/install.sh` makes the link. Then check the name, email and signing key in
+`git/install.py` makes the link. Then check the name, email and signing key in
 `git/host`. That file is the only one carrying an identity. Set
 `commit.gpgsign = false` there to skip commit signing entirely, and see
 [gpg/README.md](../gpg/README.md) to find your signing key's ID.
@@ -17,11 +17,11 @@ ln -s $(pwd)/git ~/.config/git
 Each machine has its own signing key, so each one we track has its own
 `host-<name>` file, named for the machine's short host name. On macOS that is
 the local host name, as `scutil --get LocalHostName` prints it. Elsewhere it is
-the first label of `uname -n`. `git/install.sh` links the gitignored `git/host`
+the first label of `uname -n`. `git/install.py` links the gitignored `git/host`
 to that file, which `git/config` includes.
 
 A machine without a `host-<name>` file, such as one that belongs to someone
-else, gets a `git/host` that `git/install.sh` writes once and never overwrites.
+else, gets a `git/host` that `git/install.py` writes once and never overwrites.
 The name is the account's full name. When gpg holds exactly one secret key,
 the email is that key's and the signing key is its newest signing subkey on
 the machine. Otherwise the email is left for you to fill in, and commits go
@@ -32,7 +32,7 @@ it like the others.
 `ignore` holds the patterns that every repository ignores. Git reads it as
 `~/.config/git/ignore`, its default `core.excludesFile`.
 
-`git/install.sh` also installs git with Homebrew, and delta, the pager that
+`git/install.py` also installs git with Homebrew, and delta, the pager that
 `git/config` names.
 
 Git also reads `~/.gitconfig` when it exists, and its settings win over

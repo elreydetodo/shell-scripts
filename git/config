@@ -1,7 +1,7 @@
 ; Primary git configuration entry point, used on every machine.
 ;
 ; This file is deliberately generic: it holds no name, no email, no key. Those
-; live in git/host, which git/install.sh links to the host-<name> file for this
+; live in git/host, which git/install.py links to the host-<name> file for this
 ; machine, or writes when there is none. See git/README.md, and gpg/README.md
 ; to create a GPG key if you do not have one.
 ;
@@ -79,7 +79,7 @@
 ; Git ignores a missing include target without complaint, so both includes
 ; below are safe on a machine where the file does not exist.
 
-; 1. This machine's identity. Gitignored. git/install.sh links it to
+; 1. This machine's identity. Gitignored. git/install.py links it to
 ;    host-<name> beside this file, where <name> is the machine's short host
 ;    name, or writes it when there is no such file.
 [include]

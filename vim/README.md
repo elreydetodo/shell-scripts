@@ -1,6 +1,6 @@
 # Vim
 
-`vim/vimrc` makes Vim behave in sane and consistent ways. `vim/install.sh`
+`vim/vimrc` makes Vim behave in sane and consistent ways. `vim/install.py`
 links it. Where no `vim` command exists, it installs Vim with Homebrew too.
 
 ```

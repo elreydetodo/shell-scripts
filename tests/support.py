@@ -45,7 +45,7 @@ STAND_INS = {
 }
 
 # The commands above that a dry run may call, because they only read.
-READ_ONLY = ("brew list ", "brew shellenv", "gpg --list-secret-keys", "scutil --get ")
+READ_ONLY = ("brew list ", "gpg --list-secret-keys", "scutil --get ")
 
 macos_test = unittest.skipUnless(sys.platform == "darwin", "the script runs only on macOS")
 
@@ -87,10 +87,12 @@ class ScriptTest(unittest.TestCase):
         Checks its exit status and returns what it printed.
         """
         result = subprocess.run(
-            ["sh", str(self.repo / directory / "install.sh"), *arguments],
+            [sys.executable, str(self.repo / directory / "install.py"), *arguments],
             env={
                 "HOME": str(self.home),
                 "PATH": f"{self.stand_ins}:{SYSTEM_PATH}",
+                # Apple's Python would keep its bytecode in the home directory.
+                "PYTHONDONTWRITEBYTECODE": "1",
                 "STAND_INS": str(self.stand_ins),
                 **environment,
             },

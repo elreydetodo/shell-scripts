@@ -1,6 +1,6 @@
 # Sublime Text
 
-`sublime/install.sh` links the Sublime Text settings in `sublime/`. It installs
+`sublime/install.py` links the Sublime Text settings in `sublime/`. It installs
 Sublime Text with Homebrew too, unless it is already in `/Applications` or
 `~/Applications`.
 

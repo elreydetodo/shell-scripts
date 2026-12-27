@@ -9,7 +9,7 @@ consult `DefaultKeyBinding.dict`.
 
 `macos/DefaultKeyBinding.dict` rebinds the cursor keys in every Cocoa text view. Its
 header comment lists what it changes and explains the file format.
-`macos/install.sh` links it.
+`macos/install.py` links it.
 
 ```
 mkdir -p ~/Library/KeyBindings
@@ -20,7 +20,7 @@ ln -s $(pwd)/macos/DefaultKeyBinding.dict ~/Library/KeyBindings/DefaultKeyBindin
 
 Mission Control claims the Control+arrow chords by default, so apps never see
 them. `macos/hotkeys.sh` turns those shortcuts off for the current user. Its
-header comment explains which ones and how. `macos/install.sh` runs it.
+header comment explains which ones and how. `macos/install.py` runs it.
 
 ```
 sh macos/hotkeys.sh

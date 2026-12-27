@@ -15,12 +15,13 @@ The packages come in five lists:
 - `brew/apps.txt` holds the other desktop apps, which you MAY install.
 
 A tool with a directory of its own, such as tmux or Hammerspoon, is not in these
-lists. The script in its directory installs it. `zsh/install.sh` also installs
+lists. The script in its directory installs it. `zsh/install.py` also installs
 the Oh My Posh prompt and the Meslo Nerd Font.
 
-`brew/install.sh` installs Homebrew when it is missing, and then every list.
-Name lists to install only those, as in `sh brew/install.sh leaves extras`. It
-runs only on macOS, and skips itself elsewhere.
+`brew/install.py` installs Homebrew when it is missing, and then every list. Use
+`--only` to install some of them, as in
+`python3 brew/install.py --only leaves,extras`. It runs only on macOS, and skips
+itself elsewhere.
 
 ```
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

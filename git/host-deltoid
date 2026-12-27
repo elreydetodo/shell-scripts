@@ -1,5 +1,5 @@
 ; Martin's git identity on deltoid. git/config includes git/host, and on the
-; machine whose short host name is deltoid, git/install.sh links git/host to
+; machine whose short host name is deltoid, git/install.py links git/host to
 ; this file.
 ;
 ; signingkey names the signing subkey by fingerprint. The trailing "!" pins gpg

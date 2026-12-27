@@ -24,7 +24,7 @@ EOF
 gpgconf --kill gpg-agent
 ```
 
-`gpg/install.sh` does this, after it installs gnupg and pinentry-mac with
+`gpg/install.py` does this, after it installs gnupg and pinentry-mac with
 Homebrew. It appends only the settings the file lacks, and copies the file to a
 backup first. It does nothing until pinentry-mac is installed.
 
