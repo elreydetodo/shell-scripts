@@ -8,5 +8,6 @@ jenv
 jetbrains-toolbox
 jq
 mycli
+mysql-client
 openjdk
 shellcheck

@@ -10,7 +10,7 @@ if [[ -n "${HOMEBREW_PREFIX}" ]]; then
         "${HOMEBREW_PREFIX}/opt/gawk/libexec/gnubin"
         "${HOMEBREW_PREFIX}/opt/libxslt/bin"
         "${HOMEBREW_PREFIX}/opt/mariadb-connector-c/bin"
-        "${HOMEBREW_PREFIX}/opt/mysql-client@8.4/bin"
+        "${HOMEBREW_PREFIX}/opt/mysql-client/bin"
         "${HOMEBREW_PREFIX}/sbin"
         "${HOMEBREW_PREFIX}/bin"
     )
