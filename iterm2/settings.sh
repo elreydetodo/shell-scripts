@@ -26,6 +26,7 @@ defaults write "$ITERM" HideTab -bool false                        # The tab bar
 defaults write "$ITERM" OpenBookmark -bool false                   # The Profiles window stays closed at startup.
 defaults write "$ITERM" PromptOnQuit -bool false                   # Quitting does not ask first.
 defaults write "$ITERM" QuitWhenAllWindowsClosed -bool true        # Closing the last window quits.
+defaults write "$ITERM" UseNewSettingsWindow -bool true            # Settings opens in its new design.
 
 # Selection and the clipboard.
 defaults write "$ITERM" AllowClipboardAccess -bool true            # Terminal programs may write to the clipboard.
