@@ -298,7 +298,11 @@ class ZshTest(ScriptTest):
 
     def test_failed_download(self):
         self.add_command("curl", "exit 22")
-        self.assertNotIn("installer --keep-zshrc", self.run_script("zsh", status=1))
+        output = self.run_script("zsh", "--p10k", status=1)
+        self.assertNotIn("installer --keep-zshrc", output)
+        self.assertIn("skip: powerlevel10k needs Oh My Zsh", output)
+        self.assertFalse((self.home / ".oh-my-zsh").exists())
+        self.assertEqual([], self.calls("git clone"))
 
     def test_p10k(self):
         self.run_script("zsh", "--p10k")

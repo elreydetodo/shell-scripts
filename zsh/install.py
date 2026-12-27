@@ -37,9 +37,16 @@ def install_oh_my_zsh(installer):
 
 
 def install_p10k(installer):
-    """Clones powerlevel10k into the Oh My Zsh themes unless it is there."""
+    """Clones powerlevel10k into the Oh My Zsh themes unless it is there.
+
+    Without Oh My Zsh it does nothing. The clone would create the directory of
+    Oh My Zsh, and the next run would take that for an installed one.
+    """
     if P10K.is_dir():
         lib.report(f"ok: {P10K} exists")
+        return
+    if not installer.dry_run and not OH_MY_ZSH.is_dir():
+        lib.report("skip: powerlevel10k needs Oh My Zsh, which is not installed")
         return
     variables = [f"{name}={value}" for name, value in NO_GIT_CONFIG.items()]
     installer.run("env", *variables, "git", "clone", "--depth=1", P10K_REPOSITORY, P10K)
