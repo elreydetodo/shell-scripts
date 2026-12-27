@@ -1,5 +1,5 @@
-"""Links ~/.hammerspoon/init.lua to init.lua, and installs Hammerspoon with
-Homebrew. See README.md beside it.
+"""Links ~/.hammerspoon/init.lua to init.lua, installs Hammerspoon with Homebrew,
+and opens it. See README.md beside it.
 """
 
 import sys
@@ -15,6 +15,9 @@ def main():
     lib.require_macos()
     installer.link(lib.REPO / "hammerspoon/init.lua", lib.ROOT / ".hammerspoon/init.lua")
     installer.install_cask("hammerspoon", "Hammerspoon.app")
+    # init.lua has it start at login from then on.
+    if installer.dry_run or lib.find_app("Hammerspoon.app"):
+        installer.open_app("Hammerspoon")
     return installer.exit_status
 
 

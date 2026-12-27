@@ -11,6 +11,10 @@
 
 require("hs.ipc")
 
+-- Starts Hammerspoon at login. This is the "Launch Hammerspoon at login" option
+-- of its Preferences window.
+hs.autoLaunch(true)
+
 --- Apps that receive keys unchanged. Terminals map these keys themselves, in
 -- the iTerm profile and the shell.
 local passThrough = {

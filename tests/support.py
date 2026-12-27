@@ -52,13 +52,24 @@ STAND_INS = {
     "git": "",
     "gpg": 'cat "$STAND_INS/keys"',
     "gpgconf": "",
+    "launchctl": 'cat "$STAND_INS/login-items"',
+    "mas": "",
+    "open": "",
+    "pgrep": "exit 1",
     "pinentry-mac": "",
     "scutil": "echo TestHost",
     "sudo": "",
 }
 
 # The commands above that a dry run may call, because they only read.
-READ_ONLY = ("brew list ", "defaults export ", "gpg --list-secret-keys", "scutil --get ")
+READ_ONLY = (
+    "brew list ",
+    "defaults export ",
+    "gpg --list-secret-keys",
+    "launchctl print-disabled ",
+    "pgrep ",
+    "scutil --get ",
+)
 
 macos_test = unittest.skipUnless(sys.platform == "darwin", "the script runs only on macOS")
 
@@ -90,7 +101,7 @@ class ScriptTest(unittest.TestCase):
         )
         self.stand_ins = top / "stand-ins"
         self.stand_ins.mkdir()
-        for name in ("failing", "installed", "keys", "log"):
+        for name in ("failing", "installed", "keys", "log", "login-items"):
             (self.stand_ins / name).touch()
         self.set_preferences({})
         for name, body in STAND_INS.items():

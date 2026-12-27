@@ -46,7 +46,8 @@ ITEMS = {
     "macos": Item(
         "Link the Cocoa key bindings and turn off the Mission Control hotkeys", macos_only=True
     ),
-    "hammerspoon": Item("Link ~/.hammerspoon/init.lua", macos_only=True),
+    "hammerspoon": Item("Link ~/.hammerspoon/init.lua and open Hammerspoon", macos_only=True),
+    "flycut": Item("Install Flycut from the App Store", macos_only=True),
     "karabiner": Item("Link the Karabiner-Elements rules", macos_only=True, optional=True),
     "claude": Item("Let background Claude Code sessions edit this clone", optional=True),
 }

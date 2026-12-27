@@ -94,6 +94,11 @@ def find_brew():
     return brew
 
 
+def find_app(name):
+    """Returns the path of an installed app, such as iTerm.app, or None."""
+    return next((folder / name for folder in APPLICATIONS if (folder / name).is_dir()), None)
+
+
 def backup_path(path):
     """Returns the first free backup name for path.
 
@@ -214,16 +219,21 @@ class Installer:
         an app, such as a font, is skipped when Homebrew has it. Without
         Homebrew, says so and installs nothing.
         """
-        for folder in APPLICATIONS:
-            if app and (folder / app).is_dir():
-                report(f"ok: {folder / app} is installed")
-                return
-        if not self.brew:
+        if app and find_app(app):
+            report(f"ok: {find_app(app)} is installed")
+        elif not self.brew:
             report(f"skip: Homebrew is not installed, so it cannot install {name}")
         elif not app and self._has_package("--cask", name):
             report(f"ok: {name} is installed")
         else:
             self.run(self.brew, "install", "--cask", name)
+
+    def open_app(self, name):
+        """Opens an app in the background, unless it is running."""
+        if subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL).returncode == 0:
+            report(f"ok: {name} is running")
+        else:
+            self.run("open", "-g", "-a", name)
 
     def _has_package(self, kind, name):
         """Tells whether Homebrew has installed a package of this kind."""

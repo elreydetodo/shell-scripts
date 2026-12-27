@@ -97,7 +97,7 @@ class SelectionTest(ScriptTest):
     def test_default(self):
         self.assertEqual(
             ["brew", "java", "zsh", "gpg", "git", "editorconfig", "tmux", "nvim", "sublime"]
-            + ["iterm2", "macos", "hammerspoon"],
+            + ["iterm2", "macos", "hammerspoon", "flycut"],
             self.selected(),
         )
 
@@ -121,7 +121,7 @@ class SelectionTest(ScriptTest):
 
     def test_list(self):
         lines = self.run_script(".", "--list").splitlines()
-        self.assertEqual(16, len(lines))
+        self.assertEqual(17, len(lines))
         self.assertRegex(lines[0], r"^brew +Install Homebrew .*\(macOS only\)$")
         self.assertRegex(lines[3], r"^p10k .*\(off by default\)$")
         self.assertEqual([], self.calls())
@@ -638,6 +638,45 @@ class Iterm2Test(ScriptTest):
         self.run_script("iterm2")
         self.assertFalse(self.live.is_symlink())
         self.assertEqual(self.profile.read_text(), self.live.read_text())
+
+
+@macos_test
+class LoginAppTest(ScriptTest):
+    """The apps that start at login."""
+
+    def setUp(self):
+        super().setUp()
+        # Hide the apps of the machine that runs the test.
+        library = self.repo / "lib.py"
+        library.write_text(library.read_text().replace('Path("/Applications")', 'Path("/no")'))
+
+    def test_flycut(self):
+        self.add_command("mas", 'mkdir -p "$HOME/Applications/Flycut.app"')
+        output = self.run_script("flycut")
+        self.assertEqual(["brew install mas"], self.calls("brew install"))
+        self.assertEqual(["mas get 442160987"], self.calls("mas"))
+        self.assertEqual(["open -g -a Flycut"], self.calls("open"))
+        self.assertIn('to do: turn on "Launch Flycut on login"', output)
+
+        helper = '"com.generalarcade.flycuthelper"'
+        (self.stand_ins / "login-items").write_text(f"{helper} => disabled\n")
+        self.add_command("pgrep", "")
+        self.assertIn("to do: ", self.run_script("flycut"))
+        (self.stand_ins / "login-items").write_text(f"{helper} => enabled\n")
+        self.assertIn("ok: Flycut starts at login", self.run_script("flycut"))
+        self.assertEqual(1, len(self.calls("mas")))
+        self.assertEqual(1, len(self.calls("open")))
+
+    def test_flycut_that_cannot_be_installed(self):
+        self.add_command("mas", "exit 1")
+        self.assertNotIn("to do: ", self.run_script("flycut", status=1))
+
+    def test_hammerspoon(self):
+        self.run_script("hammerspoon")
+        self.assertEqual([], self.calls("open"))
+        (self.home / "Applications/Hammerspoon.app").mkdir(parents=True)
+        self.run_script("hammerspoon")
+        self.assertEqual(["open -g -a Hammerspoon"], self.calls("open"))
 
 
 class OtherScriptTest(ScriptTest):

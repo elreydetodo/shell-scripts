@@ -66,8 +66,11 @@ These scripts run by default, in this order:
 - `python3 macos/install.py` links the Cocoa key bindings and turns off the Mission
   Control hotkeys on Control+arrow. macOS only. See
   [macos/README.md](macos/README.md).
-- `python3 hammerspoon/install.py` links `~/.hammerspoon/init.lua`. macOS only. See
+- `python3 hammerspoon/install.py` links `~/.hammerspoon/init.lua` and opens
+  Hammerspoon, which then starts at login. macOS only. See
   [hammerspoon/README.md](hammerspoon/README.md).
+- `python3 flycut/install.py` installs Flycut from the App Store. macOS only. See
+  [flycut/README.md](flycut/README.md).
 
 These are off by default:
 
@@ -110,6 +113,8 @@ Some steps need a person, so the scripts leave them to you:
   described in [git/README.md](git/README.md).
 - Turn on Hammerspoon's Accessibility permission, as described in
   [hammerspoon/README.md](hammerspoon/README.md).
+- Sign in to the App Store before the scripts run, and turn on Flycut's login
+  option afterwards, as described in [flycut/README.md](flycut/README.md).
 - Turn on the Karabiner-Elements rules, as described in
   [karabiner/README.md](karabiner/README.md).
 
