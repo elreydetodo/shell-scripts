@@ -2,7 +2,6 @@
     "Profiles": [
         {
             "ASCII Ligatures": true,
-            "Allow Alternate Mouse Scroll": true,
             "Ansi 0 Color": {
                 "Blue Component": 0.0,
                 "Green Component": 0.0,
@@ -129,12 +128,6 @@
                 "Red Component": 0.733333
             },
             "Guid": "5D6C3F0A-2B7E-4C1D-9A8E-3F4B6C7D8E90",
-            "Jobs to Ignore": [
-                "rlogin",
-                "ssh",
-                "slogin",
-                "telnet"
-            ],
             "Keyboard Map": {
                 "0x7f-0x100000": {
                     "Action": 11,
@@ -176,14 +169,11 @@
                 "Green Component": 0.986009,
                 "Red Component": 0.996971
             },
-            "Mouse Reporting allow mouse wheel": true,
-            "Movement Keys Scroll Outside Interactive Apps": false,
             "Name": "Dotfiles",
             "Normal Font": "MesloLGSDZNFM-Regular 14",
             "Option Key Sends": 2,
             "Place Prompt at First Column": false,
             "Prompt Before Closing 2": false,
-            "Restrict Mouse Reporting to Alternate Screen Mode": false,
             "Rewritable": true,
             "Right Option Key Sends": 2,
             "Rows": 80,
@@ -200,7 +190,6 @@
             },
             "Show Mark Indicators": false,
             "Terminal Type": "xterm-256color",
-            "Treat Option as Alt": true,
             "Unlimited Scrollback": true,
             "Use Separate Colors for Light and Dark Mode": false
         }
