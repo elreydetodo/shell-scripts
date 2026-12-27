@@ -72,6 +72,8 @@ These are off by default:
   [vim/README.md](vim/README.md).
 - `python3 karabiner/install.py` links the Karabiner-Elements rules. macOS only. See
   [karabiner/README.md](karabiner/README.md).
+- `python3 claude/install.py` lets background Claude Code sessions edit this
+  clone. See [claude/README.md](claude/README.md).
 
 A script marked "macOS only" skips itself on other systems.
 

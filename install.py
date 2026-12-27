@@ -47,6 +47,7 @@ ITEMS = {
     ),
     "hammerspoon": Item("Link ~/.hammerspoon/init.lua", macos_only=True),
     "karabiner": Item("Link the Karabiner-Elements rules", macos_only=True, optional=True),
+    "claude": Item("Let background Claude Code sessions edit this clone", optional=True),
 }
 
 EXAMPLES = """\

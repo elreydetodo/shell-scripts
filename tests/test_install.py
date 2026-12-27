@@ -1,5 +1,6 @@
 """Tests of the install scripts. Run them with "python3 -m unittest discover tests"."""
 
+import json
 import re
 import unittest
 
@@ -116,7 +117,7 @@ class SelectionTest(ScriptTest):
 
     def test_list(self):
         lines = self.run_script(".", "--list").splitlines()
-        self.assertEqual(14, len(lines))
+        self.assertEqual(15, len(lines))
         self.assertRegex(lines[0], r"^brew +Install Homebrew .*\(macOS only\)$")
         self.assertRegex(lines[2], r"^p10k .*\(off by default\)$")
         self.assertEqual([], self.calls())
@@ -146,7 +147,7 @@ class DryRunTest(ScriptTest):
         (self.home / ".zshrc").write_text("mine")
         (self.home / ".editorconfig").symlink_to(self.repo / "gone")
         before = self.snapshot()
-        output = self.run_script(".", "--dry-run", "--with", "karabiner,p10k,vim")
+        output = self.run_script(".", "--dry-run", "--with", "claude,karabiner,p10k,vim")
         self.assertIn("would run: ", output)
         self.assertEqual(before, self.snapshot())
         self.assertEqual([], [call for call in self.calls() if not call.startswith(READ_ONLY)])
@@ -306,6 +307,18 @@ class ZshTest(ScriptTest):
 
 class OtherScriptTest(ScriptTest):
     """What the remaining scripts do besides linking one file."""
+
+    def test_claude_setting_joins_the_others(self):
+        settings = self.repo / ".claude/settings.local.json"
+        self.run_script("claude")
+        self.assertEqual({"worktree": {"bgIsolation": "none"}}, json.loads(settings.read_text()))
+        settings.write_text('{"model": "opus", "worktree": {"baseRef": "head"}}')
+        self.run_script("claude")
+        self.assertEqual(
+            {"model": "opus", "worktree": {"baseRef": "head", "bgIsolation": "none"}},
+            json.loads(settings.read_text()),
+        )
+        self.assertIn("has the setting", self.run_script("claude"))
 
     def test_vim_undo_directory(self):
         self.run_script("vim")
