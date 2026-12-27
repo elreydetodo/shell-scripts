@@ -42,7 +42,7 @@ ITEMS = {
     "vim": Item("Link ~/.vimrc", optional=True),
     "nvim": Item("Link ~/.config/nvim"),
     "sublime": Item("Link the Sublime Text settings", macos_only=True),
-    "iterm2": Item("Link the iTerm2 profile and apply its other settings", macos_only=True),
+    "iterm2": Item("Copy the iTerm2 profile and apply its other settings", macos_only=True),
     "macos": Item(
         "Link the Cocoa key bindings and turn off the Mission Control hotkeys", macos_only=True
     ),

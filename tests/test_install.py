@@ -2,6 +2,7 @@
 
 import json
 import os
+import plistlib
 import pwd
 import re
 import subprocess
@@ -439,6 +440,206 @@ class JavaTest(ScriptTest):
         )
 
 
+@macos_test
+class Iterm2Test(ScriptTest):
+    """The iTerm2 settings, on their way there and back."""
+
+    def setUp(self):
+        super().setUp()
+        self.profile = self.repo / "iterm2/profile.json"
+        self.settings = self.repo / "iterm2/settings.sh"
+        folder = self.home / "Library/Application Support/iTerm2/DynamicProfiles"
+        self.live = folder / "dotfiles.json"
+        # An iTerm2 that publishes one default, instead of the one of this machine.
+        library = self.repo / "lib.py"
+        library.write_text(library.read_text().replace('Path("/Applications")', 'Path("/no")'))
+        resources = self.home / "Applications/iTerm.app/Contents/Resources"
+        resources.mkdir(parents=True)
+        defaults = plistlib.dumps({"Blinking Cursor": False})
+        (resources / "DefaultBookmark.plist").write_bytes(defaults)
+
+    def change(self, path, **values):
+        """Changes settings in a profile file. None removes one."""
+        profile = {**json.loads(path.read_text())["Profiles"][0], **values}
+        profile = {key: value for key, value in profile.items() if value is not None}
+        path.write_text(json.dumps({"Profiles": [profile]}))
+
+    def set_opened_preferences(self, domain):
+        """Sets the preferences of an iTerm2 that has been opened."""
+        self.set_preferences({"iTerm Version": "3", **domain})
+
+    def repository_value(self, key):
+        """Returns one setting of the profile in the repository."""
+        return json.loads(self.profile.read_text())["Profiles"][0].get(key)
+
+    def capture(self, keys, name="iterm2/capture.py", **options):
+        """Runs a script and types keys at its list of settings."""
+        return self.run_in_terminal(name, "Escape cancels", keys, **options)
+
+    def test_install(self):
+        self.run_script("iterm2")
+        self.assertFalse(self.live.is_symlink())
+        self.assertEqual(self.profile.read_text(), self.live.read_text())
+        self.assertIn(
+            "defaults write com.googlecode.iterm2 PromptOnQuit -bool false", self.calls("defaults")
+        )
+        self.assertIn("dotfiles.json is up to date", self.run_script("iterm2"))
+
+    def test_new_version_in_the_repository_is_installed(self):
+        self.run_script("iterm2")
+        self.change(self.profile, Rows=50)
+        self.run_script("iterm2")
+        self.assertEqual(self.profile.read_text(), self.live.read_text())
+
+    def test_change_in_iterm2_stops_the_install_until_it_is_captured(self):
+        self.run_script("iterm2")
+        self.change(self.live, Columns=99, Rows=50, **{"New One": 1})
+        changed = self.live.read_text()
+        output = self.run_script("iterm2", status=1)
+        self.assertIn("only iTerm2 has these changes: Columns, New One, Rows", output)
+        self.assertEqual(changed, self.live.read_text())
+        self.assertIn("no terminal", self.run_script("iterm2/capture.py", status=1))
+
+        self.capture("\x1b", status=1)
+        self.run_script("iterm2", status=1)
+
+        self.assertIn("160 -> 99", self.capture(" \n"))
+        self.assertEqual(99, self.repository_value("Columns"))
+        self.assertEqual(80, self.repository_value("Rows"))
+        self.assertIsNone(self.repository_value("New One"))
+        self.run_script("iterm2")
+        self.assertEqual(self.profile.read_text(), self.live.read_text())
+
+    def test_what_iterm2_leaves_out_is_not_a_change(self):
+        self.run_script("iterm2")
+        profile = json.loads(self.live.read_text())["Profiles"][0]
+        rows = profile.pop("Rows")
+        profile["Ansi 0 Color"]["Alpha Component"] = 1
+        self.live.write_bytes(plistlib.dumps({"Profiles": [profile]}))
+        parent = {"Name": profile["Dynamic Profile Parent Name"], "Rows": rows}
+        self.set_preferences({"New Bookmarks": [parent]})
+        self.assertIn("nothing to capture", self.run_script("iterm2/capture.py"))
+
+    def test_setting_turned_back_to_an_unpublished_default(self):
+        key = "Show Rich Tab Content"
+        self.run_script("iterm2")
+        self.change(self.live, **{key: None})
+        self.assertIn(f"changes: {key}", self.run_script("iterm2", status=1))
+        self.assertIn("true -> not set", self.capture(" \n"))
+        self.assertIsNone(self.repository_value(key))
+        self.run_script("iterm2")
+
+    def test_parent_profile(self):
+        parent = {"Name": "Default", "Blinking Cursor": True, "Mine": 1}
+        self.set_preferences({"New Bookmarks": [parent]})
+        self.run_script("iterm2")
+        self.assertIn("nothing to capture", self.run_script("iterm2/capture.py"))
+        self.change(self.live, **{"Blinking Cursor": False})
+        self.assertIn("changes: Blinking Cursor", self.run_script("iterm2", status=1))
+        self.capture(" \n")
+        self.assertIs(False, self.repository_value("Blinking Cursor"))
+        self.run_script("iterm2")
+
+    def test_general_setting_with_another_form(self):
+        with self.settings.open("a") as file:
+            file.write('defaults write "$ITERM" Fraction -float 0.3\n')
+        self.set_opened_preferences({"Fraction": 0.30000001192092896, "PromptOnQuit": 0})
+        self.run_script("iterm2")
+        self.set_opened_preferences(
+            {"Fraction": 0.30000001192092896, "GlobalKeyMap": {"a": 1}, "PromptOnQuit": 0}
+        )
+        output = self.run_script("iterm2/capture.py")
+        self.assertIn("skip: GlobalKeyMap changed", output)
+        self.assertIn("nothing to capture", output)
+
+    def test_general_text_setting(self):
+        self.set_opened_preferences({})
+        self.run_script("iterm2")
+        for text in ("Don't explain.\nJust do:", "It's\n\n'new'", "plain"):
+            with self.subTest(text):
+                self.set_opened_preferences({"AI Prompt": text})
+                self.capture(" \n")
+                self.assertIn("nothing to capture", self.run_script("iterm2/capture.py"))
+                self.run_script("iterm2")
+                log = (self.stand_ins / "log").read_text()
+                self.assertIn(f" AI Prompt -string {text}\n", log)
+                self.assertEqual(1, self.settings.read_text().count("AI Prompt"))
+        self.assertNotRegex(self.settings.read_text(), "explain|Just do|new'")
+
+    def test_general_settings_that_iterm2_stores_when_it_first_opens(self):
+        self.run_script("iterm2")
+        self.set_opened_preferences({"Own Accord": 1})
+        output = self.run_script("iterm2/capture.py", "--dry-run")
+        self.assertIn("Own Accord: 1", output)
+        self.run_script("iterm2")
+        self.assertIn("nothing to capture", self.run_script("iterm2/capture.py"))
+        self.set_opened_preferences({"Own Accord": 2})
+        self.assertIn("Own Accord", self.capture("\x1b", status=1))
+
+    def test_capture_before_an_install_has_seen_iterm2_opened(self):
+        self.run_script("iterm2")
+        self.set_opened_preferences({"Own Accord": 1})
+        output = self.run_script("iterm2/capture.py")
+        self.assertIn("skip: can't tell yet", output)
+        self.assertIn("nothing to capture", output)
+        self.assertNotIn("skip:", self.run_script("iterm2/capture.py"))
+
+    def test_general_settings(self):
+        self.set_opened_preferences({"Own Accord": 1, "PromptOnQuit": False})
+        self.run_script("iterm2")
+        # An install in between doesn't hide a setting that settings.sh lacks.
+        self.set_opened_preferences({"Brand New": 3, "Own Accord": 1, "PromptOnQuit": False})
+        self.run_script("iterm2")
+        self.set_opened_preferences({"Brand New": 3, "Own Accord": 1, "PromptOnQuit": True})
+        self.assertIn("changes: PromptOnQuit", self.run_script("iterm2", status=1))
+        output = self.capture(" \x1bOB \n")
+        self.assertNotIn("Own Accord", output)
+        text = self.settings.read_text()
+        self.assertIn('defaults write "$ITERM" "Brand New" -int 3  # ', text)
+        self.assertIn('PromptOnQuit -bool true                    # Quitting', text)
+        self.run_script("iterm2")
+        self.assertIn(
+            "defaults write com.googlecode.iterm2 Brand New -int 3", self.calls("defaults")
+        )
+
+    def test_report(self):
+        self.run_script("iterm2")
+        self.change(self.live, Rows=50)
+        self.set_preferences({"Own Accord": 1, "PromptOnQuit": False})
+        before = self.snapshot()
+        report = self.run_script("iterm2/capture.py", "--dry-run")
+        self.assertIn("    Rows: 50 in iTerm2, 80 in the repository\n", report)
+        different, uncertain, same = re.split("Not in the repository, and maybe|The same", report)
+        self.assertIn("Own Accord: 1", uncertain)
+        self.assertIn("Columns: 160", same)
+        self.assertIn("PromptOnQuit: false", same)
+        self.assertEqual(before, self.snapshot())
+
+    def test_migration(self):
+        self.live.parent.mkdir(parents=True)
+        self.live.symlink_to(self.profile)
+        self.run_script("iterm2", "--dry-run")
+        self.assertTrue(self.live.is_symlink())
+        backup = self.repo / "iterm2/profile.json-20260102"
+        backup.write_text(self.profile.read_text())
+        self.change(backup, Columns=99, Rows=50)
+        (self.repo / "iterm2/profile.json-20260101").write_text("older")
+
+        self.capture(" \n", "iterm2")
+        self.assertFalse(self.live.is_symlink())
+        self.assertEqual(99, self.repository_value("Columns"))
+        self.assertEqual(80, self.repository_value("Rows"))
+        self.assertEqual(self.profile.read_text(), self.live.read_text())
+        self.assertIn("is not a link", self.run_script("iterm2/migrate.py"))
+
+    def test_migration_without_differences_asks_nothing(self):
+        self.live.parent.mkdir(parents=True)
+        self.live.symlink_to(self.profile)
+        self.run_script("iterm2")
+        self.assertFalse(self.live.is_symlink())
+        self.assertEqual(self.profile.read_text(), self.live.read_text())
+
+
 class OtherScriptTest(ScriptTest):
     """What the remaining scripts do besides linking one file."""
 
@@ -464,13 +665,6 @@ class OtherScriptTest(ScriptTest):
         folder = "Library/Application Support/Sublime Text/Packages/User"
         for file in (self.repo / "sublime").glob("*.sublime-settings"):
             self.assert_link(f"sublime/{file.name}", f"{folder}/{file.name}")
-
-    @macos_test
-    def test_iterm2_settings(self):
-        self.run_script("iterm2")
-        self.assertIn(
-            "defaults write com.googlecode.iterm2 PromptOnQuit -bool false", self.calls("defaults")
-        )
 
 
 if __name__ == "__main__":

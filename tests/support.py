@@ -8,6 +8,7 @@ directory changes.
 
 import contextlib
 import os
+import plistlib
 import pty
 import shutil
 import subprocess
@@ -20,8 +21,9 @@ REPO = Path(__file__).resolve().parent.parent
 SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 # What each stand-in does after it logs its arguments. brew keeps the names it
-# has installed in one file, and fails on any name listed in another. The
-# script that curl prints stands for the Oh My Zsh installer.
+# has installed in one file, and fails on any name listed in another. defaults
+# exports the preferences in a file, and doesn't store what it is told to write.
+# The script that curl prints stands for the Oh My Zsh installer.
 STAND_INS = {
     "brew": """
         for last; do :; done
@@ -44,7 +46,9 @@ STAND_INS = {
         esac
     """,
     "curl": """echo 'mkdir -p "$ZSH"; echo "installer $*"'""",
-    "defaults": "",
+    "defaults": """
+        case $1 in export) cat "$STAND_INS/domain.plist" ;; esac
+    """,
     "git": "",
     "gpg": 'cat "$STAND_INS/keys"',
     "gpgconf": "",
@@ -54,7 +58,7 @@ STAND_INS = {
 }
 
 # The commands above that a dry run may call, because they only read.
-READ_ONLY = ("brew list ", "gpg --list-secret-keys", "scutil --get ")
+READ_ONLY = ("brew list ", "defaults export ", "gpg --list-secret-keys", "scutil --get ")
 
 macos_test = unittest.skipUnless(sys.platform == "darwin", "the script runs only on macOS")
 
@@ -74,13 +78,21 @@ class ScriptTest(unittest.TestCase):
             self.repo,
             symlinks=True,
             ignore=shutil.ignore_patterns(
-                ".claude", ".git", ".idea", "__pycache__", "host", "screenshots", "work"
+                ".claude",
+                ".git",
+                ".idea",
+                "*-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]*",  # Dated backups.
+                "__pycache__",
+                "host",
+                "screenshots",
+                "work",
             ),
         )
         self.stand_ins = top / "stand-ins"
         self.stand_ins.mkdir()
         for name in ("failing", "installed", "keys", "log"):
             (self.stand_ins / name).touch()
+        self.set_preferences({})
         for name, body in STAND_INS.items():
             self.add_command(name, body)
 
@@ -90,13 +102,22 @@ class ScriptTest(unittest.TestCase):
         command.write_text(f'#!/bin/sh\necho "{name} $*" >>"$STAND_INS/log"\n{body}\n')
         command.chmod(0o700)
 
-    def run_script(self, directory, *arguments, status=0, **environment):
-        """Runs the install script of a directory, or the top one for ".".
+    def set_preferences(self, domain):
+        """Sets the preferences that the defaults command exports."""
+        (self.stand_ins / "domain.plist").write_bytes(plistlib.dumps(domain))
+
+    def script(self, name):
+        """Returns the path of a script: a directory's install.py, or a file by its path."""
+        path = self.repo / name
+        return path / "install.py" if path.is_dir() else path
+
+    def run_script(self, name, *arguments, status=0, **environment):
+        """Runs a script by the name that script() takes. "." is the top one.
 
         Checks its exit status and returns what it printed.
         """
         result = subprocess.run(
-            [sys.executable, str(self.repo / directory / "install.py"), *arguments],
+            [sys.executable, self.script(name), *arguments],
             env=self.environment(**environment),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
@@ -106,18 +127,18 @@ class ScriptTest(unittest.TestCase):
         self.assertEqual(status, result.returncode, result.stdout)
         return result.stdout
 
-    def run_in_terminal(self, directory, prompt, keys, *arguments):
-        """Runs an install script in a terminal, and types keys at the prompt.
+    def run_in_terminal(self, name, prompt, keys, *arguments, status=0):
+        """Runs a script in a terminal, and types keys at the prompt.
 
         Another key and Enter are typed before the script starts, which must
-        have no effect. Checks that the script succeeds, and returns everything
-        the terminal received.
+        have no effect. Checks the exit status of the script, and returns
+        everything the terminal received.
         """
         ours, theirs = pty.openpty()
         self.addCleanup(os.close, ours)
         os.write(ours, b" \n")
         process = subprocess.Popen(
-            [sys.executable, str(self.repo / directory / "install.py"), *arguments],
+            [sys.executable, self.script(name), *arguments],
             env=self.environment(TERM="xterm"),
             stdin=theirs,
             stdout=theirs,
@@ -131,7 +152,7 @@ class ScriptTest(unittest.TestCase):
                 if keys and prompt in output:
                     os.write(ours, keys.encode())
                     keys = ""
-        self.assertEqual(0, process.wait(), output)
+        self.assertEqual(status, process.wait(), output)
         return output
 
     def environment(self, **extra):

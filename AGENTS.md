@@ -21,8 +21,10 @@ leave the rest as they are.
 
 ## Changing the scripts
 
-- `install.py`, `lib.py`, `checklist.py` and each directory's `install.py` need Python 3.9 and only
-  its standard library. A new Mac has nothing newer until they have run.
+- The Python scripts need Python 3.9 and only its standard library. A new Mac has nothing newer until
+  they have run.
+- Never edit `iterm2/profile.json` to change this machine. iTerm2 reads a copy, which
+  `iterm2/install.py` writes and `iterm2/capture.py` reads back.
 - Run `shellcheck -s sh` on a `.sh` script you change, apart from the ones in `zsh/`, which are zsh.
 - A script MUST be safe to run again, and `--dry-run` MUST NOT change anything.
 - Run the tests with `python3 -m unittest discover tests`. They touch nothing outside a temporary

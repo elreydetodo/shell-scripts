@@ -2,10 +2,9 @@
 # Applies the iTerm2 settings that live outside a profile, and makes the
 # "Dotfiles" profile from iterm2/profile.json the default for new windows.
 #
-# Run it with "sh iterm2/settings.sh", after profile.json is linked into
-# ~/Library/Application Support/iTerm2/DynamicProfiles. iTerm2 reads these
-# settings when it starts, so restart it afterwards. It does nothing on other
-# systems.
+# iterm2/install.py runs it after it copies the profile. iTerm2 reads these
+# settings when it starts, so restart it afterwards. The script does nothing on
+# other systems.
 #
 # Each setting here differs from iTerm2's default. The global key map and the
 # mouse actions keep their defaults, so they are not written. capture.py

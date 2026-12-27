@@ -1,30 +1,13 @@
 """Captures iTerm2 settings changed in its Settings window into this repository.
 
-Run it with "python3 iterm2/capture.py" after changing settings in iTerm2, then
-review the result with "git diff iterm2/".
+It lists each setting whose value in iTerm2 differs from the one in profile.json
+or settings.sh, and writes the ones you check. Review the result with
+"git diff iterm2/". README.md beside it describes how the settings travel.
 
-The Dotfiles profile in profile.json is marked "Rewritable". iTerm2 therefore
-writes changes made to it in the Settings window back to the profile file in its
-DynamicProfiles folder. It writes the whole profile, in whatever form it
-chooses, and it may replace the link into this repository with a plain file.
-This script turns what iTerm2 wrote back into the form profile.json keeps:
-
-- The settings profile.json already holds, plus any that now differ from what
-  the profile would inherit from its parent profile or iTerm2's defaults.
-- Colors rounded to six decimal places.
-- Keys sorted, as JSON indented by four spaces.
-
-It then puts the link back, so that iTerm2 reads profile.json again.
-
-The script also updates any line of settings.sh whose value no longer matches
-iTerm2's. A general setting that settings.sh does not list yet is found by
-comparing iTerm2's general settings with a snapshot that each run saves, in
-~/Library/Caches/dotfiles/iterm2-settings.plist. A setting that changed since
-the last run gets a new line at the end of settings.sh. Its comment needs
-writing by hand. The first run on a machine only saves the snapshot.
+With --dry-run it changes nothing. It prints every setting that is not at
+iTerm2's default, and says how each compares with the repository.
 """
 
-import argparse
 import json
 import plistlib
 import re
@@ -33,13 +16,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent
-PROFILE_FILE = REPO / "profile.json"
-SETTINGS_FILE = REPO / "settings.sh"
-LIVE_FILE = Path.home() / "Library/Application Support/iTerm2/DynamicProfiles/dotfiles.json"
-DEFAULTS_FILE = Path("/Applications/iTerm.app/Contents/Resources/DefaultBookmark.plist")
-SNAPSHOT_FILE = Path.home() / "Library/Caches/dotfiles/iterm2-settings.plist"
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import checklist
+import lib
+
+PROFILE_FILE = lib.REPO / "iterm2/profile.json"
+SETTINGS_FILE = lib.REPO / "iterm2/settings.sh"
+LIVE_FILE = lib.ROOT / "Library/Application Support/iTerm2/DynamicProfiles/dotfiles.json"
+
+# What iTerm2 had when install.py last ran, or when a person last went through
+# the list of this script.
+SNAPSHOT_FILE = lib.ROOT / "Library/Caches/dotfiles/iterm2.plist"
+
 DOMAIN = "com.googlecode.iterm2"
+PROFILE_DEFAULTS = "iTerm.app/Contents/Resources/DefaultBookmark.plist"
 
 # General settings that iTerm2 and macOS change on their own, such as window
 # positions, update checks and the profiles themselves. They are never captured.
@@ -49,215 +39,355 @@ IGNORED_KEYS = ("CodeReviewSavedPrompts", "New Bookmarks", "Workgroups", "iTerm 
 # The defaults type flag for each Python type a setting can have.
 TYPE_FLAGS = {bool: "bool", float: "float", int: "int", str: "string"}
 
-# Keys that profile.json always keeps, whatever their value.
-IDENTITY_KEYS = ("Dynamic Profile Parent Name", "Guid", "Name", "Rewritable")
+# Profile keys that say which profile it is, or that iTerm2 adds to describe the
+# file it came from. They are not settings.
+IDENTITY_KEYS = (
+    "Dynamic Profile Filename",
+    "Dynamic Profile Parent Name",
+    "Guid",
+    "Is Dynamic Profile",
+    "Name",
+    "Rewritable",
+)
 
-# Keys that iTerm2 adds to a profile it loads from a file, which describe the
-# file rather than the profile.
-FILE_KEYS = ("Dynamic Profile Filename", "Is Dynamic Profile")
-
-# Matches a setting line of settings.sh, such as
+# Matches a setting of settings.sh, such as
 #   defaults write "$ITERM" HideTab -bool false   # Comment.
-SETTING_LINE = re.compile(
-    r"""^(defaults write "\$ITERM" ("[^"]*"|\S+) -(bool|float|int|string) )('[^']*'|\S+)(.*)$"""
+# The value is a word in the form that shlex.quote gives it. A quoted one can
+# span lines, and has "'" between its parts for each apostrophe.
+SETTING = re.compile(
+    r"""^(defaults write "\$ITERM" ("[^"]*"|\S+) -(bool|float|int|string) )"""
+    r"""((?:'[^']*'|"'"|[^\s'"])+)(.*)$""",
+    re.MULTILINE,
 )
 
 
-def read_profiles(path):
-    """Reads a dynamic profile file in JSON or property list form.
-
-    Returns the list of profiles under its "Profiles" key.
-    """
+def read_profile(path):
+    """Reads the first profile of a dynamic profile file, as JSON or a property list."""
     data = path.read_bytes()
     try:
-        return json.loads(data)["Profiles"]
+        profiles = json.loads(data)["Profiles"]
     except ValueError:
-        return plistlib.loads(data)["Profiles"]
+        profiles = plistlib.loads(data)["Profiles"]
+    return normalized(profiles[0])
 
 
-def read_domain():
-    """Returns iTerm2's preferences as a dictionary, as cfprefsd holds them."""
-    out = subprocess.run(["defaults", "export", DOMAIN, "-"], capture_output=True, check=True).stdout
-    return plistlib.loads(out)
+def normalized(value):
+    """Returns value in the form that profile.json keeps, so that equals compare equal.
 
-
-def rounded(value):
-    """Rounds every float inside value to six decimal places."""
+    Floats are rounded to six decimal places, and an opaque color doesn't say
+    that it is opaque.
+    """
     if isinstance(value, float):
         return round(value, 6)
     if isinstance(value, dict):
-        return {key: rounded(item) for key, item in value.items()}
+        return {
+            key: normalized(item)
+            for key, item in value.items()
+            if (key, item) != ("Alpha Component", 1)
+        }
     if isinstance(value, list):
-        return [rounded(item) for item in value]
+        return [normalized(item) for item in value]
     return value
 
 
-def trim(profile, previous, defaults, parent):
-    """Returns the settings of profile that profile.json needs to hold.
-
-    A setting stays when profile.json held it before, or when it differs from
-    the value the profile would inherit: the parent profile's, or else iTerm2's
-    built-in default. Returns the kept settings and the names of settings that
-    neither the parent nor the defaults know, which are dropped.
-    """
-    profile = rounded(profile)
-    defaults = rounded(defaults)
-    parent = rounded(parent)
-    separate_dark = profile.get("Use Separate Colors for Light and Dark Mode", True)
-    kept = {}
-    unknown = []
-    for key, value in profile.items():
-        if key in FILE_KEYS:
-            continue
-        if key.endswith("(Dark)") and not separate_dark:
-            continue
-        if key == "Working Directory" and profile.get("Custom Directory") == "No":
-            continue
-        if key in IDENTITY_KEYS or key in previous:
-            kept[key] = value
-        elif key in parent or key in defaults:
-            if value != parent.get(key, defaults.get(key)):
-                kept[key] = value
-        else:
-            unknown.append(key)
-    return kept, unknown
-
-
-def capture_profile(dry_run):
-    """Writes the Dotfiles profile from iTerm2's file into profile.json.
-
-    Returns True when profile.json changed or would change.
-    """
-    current = read_profiles(PROFILE_FILE)[0]
-    live = next((p for p in read_profiles(LIVE_FILE) if p.get("Guid") == current["Guid"]), None)
-    if live is None:
-        sys.exit(f"capture.py: {LIVE_FILE} has no profile with Guid {current['Guid']}")
-
-    domain = read_domain()
-    parent_name = live.get("Dynamic Profile Parent Name", current.get("Dynamic Profile Parent Name"))
-    parent = next((p for p in domain.get("New Bookmarks", []) if p.get("Name") == parent_name), {})
-    with DEFAULTS_FILE.open("rb") as f:
-        defaults = plistlib.load(f)
-
-    kept, unknown = trim(live, current, defaults, parent)
-    for key in sorted(unknown):
-        print(f"dropped, with no inherited value to compare: {key}")
-    text = json.dumps({"Profiles": [kept]}, indent=4, sort_keys=True) + "\n"
-    changed = text != PROFILE_FILE.read_text()
-    if changed:
-        print(f"{'would update' if dry_run else 'updated'}: {PROFILE_FILE}")
-        if not dry_run:
-            PROFILE_FILE.write_text(text)
-    else:
-        print(f"unchanged: {PROFILE_FILE}")
-
-    if LIVE_FILE.is_symlink() and LIVE_FILE.resolve() == PROFILE_FILE:
-        return changed
-    print(f"{'would relink' if dry_run else 'relinked'}: {LIVE_FILE} -> {PROFILE_FILE}")
-    if not dry_run:
-        LIVE_FILE.unlink()
-        LIVE_FILE.symlink_to(PROFILE_FILE)
-    return changed
-
-
 def as_shell(value, kind):
-    """Formats a preference value the way settings.sh writes it."""
+    """Formats a preference value the way settings.sh writes one of this kind."""
     if kind == "bool":
         return "true" if value else "false"
     return shlex.quote(str(value))
 
 
-def general_settings(domain):
-    """Returns the settings in domain that a person sets, leaving out the rest."""
-    return {
-        key: value
-        for key, value in domain.items()
-        if not key.startswith(IGNORED_PREFIXES) and key not in IGNORED_KEYS
-    }
+def as_text(value):
+    """Formats a value for a person, on one line. None means that there is none."""
+    if value is None:
+        return "not set"
+    if isinstance(value, dict) and "Red Component" in value:
+        parts = [value[f"{name} Component"] for name in ("Red", "Green", "Blue")]
+        color = "#" + "".join(f"{round(part * 255):02x}" for part in parts)
+        alpha = value.get("Alpha Component", 1)
+        return color if alpha == 1 else f"{color} at {alpha:.0%}"
+    text = value if isinstance(value, str) else json.dumps(value, sort_keys=True, default=str)
+    text = " ".join(text.split())
+    return text if len(text) <= 40 else f"{text[:37]}..."
 
 
-def new_settings(general, listed):
-    """Returns the settings that changed since the snapshot and are not listed.
+def listed_settings():
+    """Returns the kind and the value of each setting in settings.sh, as written there."""
+    matches = SETTING.finditer(SETTINGS_FILE.read_text())
+    return {match[2].strip('"'): (match[3], match[4]) for match in matches}
 
-    Returns None when there is no snapshot yet.
+
+class InstalledSettings:
+    """The settings that iTerm2 has on this Mac.
+
+    profile holds the value in effect of each setting of the Dotfiles profile,
+    and installed_profile what it would be after an install. general holds the
+    settings outside a profile. opened says whether iTerm2 has ever run here,
+    because it stores many general settings by itself when it does.
+
+    iTerm2 leaves a setting out of the profile's file when the parent profile or
+    its own defaults have the same value, so those fill the gaps. It publishes
+    most of its defaults, but not all. A setting that has no value here is at a
+    default that we don't know.
     """
-    if not SNAPSHOT_FILE.exists():
-        return None
-    with SNAPSHOT_FILE.open("rb") as f:
-        snapshot = plistlib.load(f)
-    return {
-        key: value
-        for key, value in sorted(general.items())
-        if key not in listed and snapshot.get(key) != value
-    }
+
+    def __init__(self):
+        command = ["defaults", "export", DOMAIN, "-"]
+        exported = subprocess.run(command, stdout=subprocess.PIPE, check=True).stdout
+        domain = plistlib.loads(exported)
+        self.opened = "iTerm Version" in domain
+        self.general = {
+            key: normalized(value)
+            for key, value in domain.items()
+            if not key.startswith(IGNORED_PREFIXES) and key not in IGNORED_KEYS
+        }
+
+        files = [folder / PROFILE_DEFAULTS for folder in lib.APPLICATIONS]
+        found = [plistlib.loads(file.read_bytes()) for file in files if file.is_file()]
+        self.defaults = normalized(found[0]) if found else {}
+        repository = read_profile(PROFILE_FILE)
+        own = read_profile(LIVE_FILE) if LIVE_FILE.exists() else {}
+        name = repository["Dynamic Profile Parent Name"]
+        parents = [p for p in domain.get("New Bookmarks", []) if p.get("Name") == name]
+        self.parent = normalized(parents[0]) if parents else {}
+        self.profile = {**self.defaults, **self.parent, **own}
+        self.installed_profile = {**self.defaults, **self.parent, **repository}
+
+    def profile_keys(self):
+        """Returns the names of the profile settings, sorted.
+
+        That leaves out the keys that are not settings, and settings that have
+        no effect because of another one.
+        """
+        keys = {*self.profile, *self.installed_profile}.difference(IDENTITY_KEYS)
+        if not self.profile.get("Use Separate Colors for Light and Dark Mode", True):
+            keys = {key for key in keys if not key.endswith(("(Dark)", "(Light)"))}
+        if self.profile.get("Custom Directory") == "No":
+            keys.discard("Working Directory")
+        return sorted(keys)
+
+    def profile_changes(self):
+        """Returns the profile settings that an install would change.
+
+        Each has the value that the install would give it, and the value that
+        iTerm2 has now. None stands for iTerm2's own default.
+        """
+        return {
+            key: (self.installed_profile.get(key), self.profile.get(key))
+            for key in self.profile_keys()
+            if self.installed_profile.get(key) != self.profile.get(key)
+        }
+
+    def general_changes(self):
+        """Returns the settings whose value differs from the one in settings.sh.
+
+        Each has the value there, and the value that iTerm2 has now.
+        """
+        return {
+            key: (listed, self.general[key])
+            for key, (kind, listed) in sorted(listed_settings().items())
+            if key in self.general and as_shell(self.general[key], kind) != listed
+        }
+
+    def new_general(self, snapshot):
+        """Returns the settings that settings.sh doesn't have and that changed
+        since the snapshot, which must be one that is_baseline accepts.
+        """
+        listed = listed_settings()
+        return {
+            key: value
+            for key, value in sorted(self.general.items())
+            if key not in listed and snapshot["general"].get(key) != value
+        }
+
+    def uncaptured(self, snapshot):
+        """Returns the names of settings that an install would undo.
+
+        Those are the ones that the install would change and that changed in
+        iTerm2 since the snapshot. Without a snapshot, every difference counts,
+        except where the profile was never installed.
+        """
+        if not LIVE_FILE.exists():
+            return []
+        return [
+            key
+            for part, changes in (
+                ("profile", self.profile_changes()),
+                ("general", self.general_changes()),
+            )
+            for key, (_, value) in changes.items()
+            if not snapshot or snapshot[part].get(key) != value
+        ]
+
+    def save_as_installed(self, snapshot):
+        """Writes the snapshot after an install.
+
+        A setting that settings.sh doesn't list keeps the value it had in the
+        previous snapshot, because the install didn't touch it. capture.py can
+        then still tell that it changed.
+        """
+        general = self.general
+        if is_baseline(snapshot):
+            listed = {key: value for key, value in general.items() if key in listed_settings()}
+            general = {**snapshot["general"], **listed}
+        self.write_snapshot(general)
+
+    def write_snapshot(self, general):
+        """Saves the profile and these general settings for the next comparison."""
+        SNAPSHOT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        snapshot = {"general": general, "opened": self.opened, "profile": self.profile}
+        SNAPSHOT_FILE.write_bytes(plistlib.dumps(snapshot))
 
 
-def capture_settings(dry_run):
-    """Updates the values in settings.sh that differ from iTerm2's.
+def read_snapshot():
+    """Returns the settings that write_snapshot saved, or None."""
+    return plistlib.loads(SNAPSHOT_FILE.read_bytes()) if SNAPSHOT_FILE.is_file() else None
 
-    Returns True when settings.sh changed or would change.
+
+def is_baseline(snapshot):
+    """Says whether the snapshot can show which unlisted general settings changed.
+
+    One from before iTerm2 first ran can't, because it lacks everything that
+    iTerm2 stores by itself.
     """
-    domain = read_domain()
-    lines = SETTINGS_FILE.read_text().splitlines(keepends=True)
-    changed = False
-    listed = set()
-    for i, line in enumerate(lines):
-        match = SETTING_LINE.match(line.rstrip("\n"))
-        if not match:
-            continue
-        head, key, kind, value, tail = match.groups()
-        key = key.strip('"')
-        listed.add(key)
-        if key not in domain:
-            continue
-        live = as_shell(domain[key], kind)
-        if live == value:
-            continue
-        print(f"{'would set' if dry_run else 'set'}: {key} {value} -> {live}. Check its comment.")
+    return snapshot is not None and snapshot["opened"]
+
+
+def replace_live_file(installer, source):
+    """Puts a copy of source where iTerm2 reads the profile, or replaces the link there.
+
+    The copy is moved into place in one step, because iTerm2 watches the folder
+    and would drop a profile whose file is missing or incomplete.
+    """
+    folder = LIVE_FILE.parent
+    copy = folder.parent / "dotfiles.json.new"
+    return (
+        (folder.is_dir() or installer.run("mkdir", "-p", folder))
+        and installer.run("cp", source, copy)
+        and installer.run("mv", "-f", copy, LIVE_FILE)
+    )
+
+
+def write_profile(values):
+    """Puts the values into profile.json, sorted by name. None removes a setting."""
+    profile = {**json.loads(PROFILE_FILE.read_text())["Profiles"][0], **values}
+    profile = {key: value for key, value in profile.items() if value is not None}
+    text = json.dumps({"Profiles": [profile]}, indent=4, sort_keys=True)
+    PROFILE_FILE.write_text(f"{text}\n")
+
+
+def write_settings(values):
+    """Puts the values into settings.sh. A new setting gets a line at the end."""
+    values = dict(values)
+
+    def updated(match):
+        """Returns the setting with its new value, or as it was without one."""
+        head, name, kind, old, tail = match.groups()
+        key = name.strip('"')
+        if key not in values:
+            return match[0]
+        new = as_shell(values.pop(key), kind)
         # Pads or trims the spaces before the comment so that it stays in its column.
         spaces = len(tail) - len(tail.lstrip(" "))
-        tail = " " * max(1, spaces + len(value) - len(live)) + tail.lstrip(" ")
-        lines[i] = f"{head}{live}{tail}\n"
-        changed = True
-    general = general_settings(domain)
-    added = new_settings(general, listed)
-    if added is None:
-        print("no snapshot yet. Settings changed after this run will be found.")
-        added = {}
-    for key, value in added.items():
-        kind = TYPE_FLAGS.get(type(value))
-        if kind is None:
-            print(f"changed, but not a single value, so not captured: {key}")
-            continue
-        print(f"{'would add' if dry_run else 'added'}: {key} {as_shell(value, kind)}. Write its comment.")
-        line = f'defaults write "$ITERM" {key} -{kind} {as_shell(value, kind)}'
-        lines.append(f"{line}  # Captured from the Settings window. Describe it.\n")
-        changed = True
+        padding = " " * max(1, spaces + len(old) - len(new)) if tail else ""
+        return f"{head}{new}{padding}{tail.lstrip(' ')}"
 
-    if changed and not dry_run:
-        SETTINGS_FILE.write_text("".join(lines))
-    if not changed:
-        print(f"unchanged: {SETTINGS_FILE}")
-    if not dry_run:
-        SNAPSHOT_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with SNAPSHOT_FILE.open("wb") as f:
-            plistlib.dump(general, f)
-    return changed
+    text = SETTING.sub(updated, SETTINGS_FILE.read_text())
+    for key, value in values.items():
+        kind = TYPE_FLAGS[type(value)]
+        name = f'"{key}"' if " " in key else key
+        text += (
+            f'defaults write "$ITERM" {name} -{kind} {as_shell(value, kind)}'
+            "  # Captured from the Settings window. Describe it.\n"
+        )
+    SETTINGS_FILE.write_text(text)
+
+
+def print_report(installed):
+    """Prints every setting that is not at iTerm2's default, by how it compares."""
+    listed = listed_settings()
+    repository = read_profile(PROFILE_FILE)
+    changes = {**installed.profile_changes(), **installed.general_changes()}
+    same, missing, uncertain = {}, {}, {}
+    for key in installed.profile_keys():
+        value = installed.profile.get(key)
+        if key in changes:
+            continue
+        if key in repository:
+            same[key] = value
+        elif key not in installed.defaults:
+            uncertain[key] = value
+        elif value != installed.defaults[key]:
+            missing[key] = value
+    for key, value in installed.general.items():
+        if key not in changes:
+            (same if key in listed else uncertain)[key] = value
+
+    different = {
+        key: f"{as_text(theirs)} in iTerm2, {as_text(ours)} in the repository"
+        for key, (ours, theirs) in changes.items()
+    }
+    for title, group in (
+        ("Different in iTerm2 and the repository", different),
+        ("Only in the parent profile, not in the repository", missing),
+        ("Not in the repository, and maybe at iTerm2's default, which it doesn't say", uncertain),
+        ("The same in both", same),
+    ):
+        print(f"{title}:{'' if group else ' none'}")
+        for key, value in sorted(group.items()):
+            print(f"    {key}: {value if group is different else as_text(value)}")
 
 
 def main():
-    """Parses the options and captures the profile, then the general settings."""
-    parser = argparse.ArgumentParser(description="Capture iTerm2 settings into this repository.")
-    parser.add_argument("-n", "--dry-run", action="store_true", help="report changes without writing them")
-    args = parser.parse_args()
-
+    """Prints the report, or asks what to capture. Returns the exit status."""
+    options = lib.argument_parser(__doc__).parse_args()
+    lib.require_macos()
     if not LIVE_FILE.exists():
-        sys.exit(f"capture.py: {LIVE_FILE} does not exist. Run 'python3 iterm2/install.py' first.")
-    profile_changed = capture_profile(args.dry_run)
-    settings_changed = capture_settings(args.dry_run)
-    if (profile_changed or settings_changed) and not args.dry_run:
-        print(f"Review the changes with: git -C {REPO.parent} diff iterm2/")
+        sys.exit(f"{LIVE_FILE} does not exist. Run 'python3 iterm2/install.py' first.")
+    installed = InstalledSettings()
+    if options.dry_run:
+        print_report(installed)
+        return 0
+
+    profile_changes = installed.profile_changes()
+    general_changes = installed.general_changes()
+    snapshot = read_snapshot()
+    new_general = {}
+    if is_baseline(snapshot):
+        new_general = installed.new_general(snapshot)
+    else:
+        lib.report("skip: can't tell yet which settings are new to settings.sh. See README.md.")
+    for key, value in new_general.items():
+        if type(value) in TYPE_FLAGS:
+            general_changes[key] = (None, value)
+        else:
+            lib.report(f"skip: {key} changed, but settings.sh can't hold a list or a dictionary")
+    changes = {**profile_changes, **general_changes}
+    chosen = []
+    if changes:
+        if not checklist.has_terminal():
+            sys.exit(f"There is no terminal to ask which to capture: {', '.join(changes)}")
+        rows = [
+            checklist.Row(key, f"{as_text(ours)} -> {as_text(theirs)}")
+            for key, (ours, theirs) in changes.items()
+        ]
+        title = "Which iTerm2 settings go into the repository? An install can undo the others."
+        chosen = checklist.choose(title, rows)
+        if chosen is None:
+            lib.report("stopped: nothing was captured")
+            return 1
+    if any(key in profile_changes for key in chosen):
+        write_profile({key: profile_changes[key][1] for key in chosen if key in profile_changes})
+    if any(key in general_changes for key in chosen):
+        write_settings({key: general_changes[key][1] for key in chosen if key in general_changes})
+    installed.write_snapshot(installed.general)
+    if chosen:
+        lib.report(f"captured: {', '.join(chosen)}")
+        lib.report(f"Review it with: git -C {lib.REPO} diff iterm2/")
+    else:
+        lib.report("ok: nothing to capture")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

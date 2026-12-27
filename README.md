@@ -60,8 +60,9 @@ These scripts run by default, in this order:
   [nvim/README.md](nvim/README.md).
 - `python3 sublime/install.py` links the Sublime Text settings. macOS only. See
   [sublime/README.md](sublime/README.md).
-- `python3 iterm2/install.py` links the iTerm2 profile and applies its other settings.
-  macOS only. See [iterm2/README.md](iterm2/README.md).
+- `python3 iterm2/install.py` copies the iTerm2 profile and applies its other
+  settings. It stops when iTerm2 has changes that aren't in this clone. macOS
+  only. See [iterm2/README.md](iterm2/README.md).
 - `python3 macos/install.py` links the Cocoa key bindings and turns off the Mission
   Control hotkeys on Control+arrow. macOS only. See
   [macos/README.md](macos/README.md).
