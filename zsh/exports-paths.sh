@@ -18,7 +18,7 @@ fi
 HOMEBREW_PATHS+=(
     "${HOME}/.bin"
     "${HOME}/.jenv/shims"
-    "${HOME}/.local/bin:$PATH"
+    "${HOME}/.local/bin"
     "${HOME}/go/bin"
 )
 
