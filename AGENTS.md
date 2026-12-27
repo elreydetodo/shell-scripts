@@ -28,8 +28,8 @@ leave the rest as they are.
 - Run the tests with `python3 -m unittest discover tests`. They touch nothing outside a temporary
   directory. Run them under `/usr/bin/python3` too, the oldest Python the repository supports.
 - Try a change by hand with `--dry-run` first. `INSTALL_ROOT=<empty directory>` redirects the links,
-  but a run would still install Homebrew packages, change macOS settings, restart `gpg-agent`, and
-  write `git/host` and `.claude/settings.local.json` in the clone.
+  but a run would still install Homebrew packages, change macOS settings and the login shell, restart
+  `gpg-agent`, and write `git/host` and `.claude/settings.local.json` in the clone.
 - Never install from a worktree. The links in the home directory would lead into it, and they would
   break when it is removed.
 - Update the README that describes a script in the same commit as the script.

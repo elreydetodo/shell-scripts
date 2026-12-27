@@ -46,7 +46,8 @@ These scripts run by default, in this order:
   [brew/README.md](brew/README.md).
 - `python3 java/install.py` links the JDKs from Homebrew to where macOS looks for
   them. macOS only. See [java/README.md](java/README.md).
-- `python3 zsh/install.py` links `~/.zshrc` and installs Oh My Zsh. See
+- `python3 zsh/install.py` links `~/.zshrc` and installs Oh My Zsh. On macOS it
+  also makes the zsh from Homebrew the login shell. See
   [zsh/README.md](zsh/README.md).
 - `python3 gpg/install.py` points gpg-agent at the macOS passphrase dialog. macOS
   only. See [gpg/README.md](gpg/README.md).

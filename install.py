@@ -33,7 +33,7 @@ class Item(NamedTuple):
 ITEMS = {
     "brew": Item("Install Homebrew and its packages, and ask which tools to add", macos_only=True),
     "java": Item("Link the JDKs from Homebrew to where macOS looks for them", macos_only=True),
-    "zsh": Item("Link ~/.zshrc and install Oh My Zsh"),
+    "zsh": Item("Link ~/.zshrc, install Oh My Zsh and set the login shell"),
     "p10k": Item("Install powerlevel10k, the fallback prompt, with zsh", optional=True),
     "gpg": Item("Point gpg-agent at the macOS passphrase dialog", macos_only=True),
     "git": Item("Link ~/.config/git"),

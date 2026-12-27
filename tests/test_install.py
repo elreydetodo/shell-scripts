@@ -1,6 +1,8 @@
 """Tests of the install scripts. Run them with "python3 -m unittest discover tests"."""
 
 import json
+import os
+import pwd
 import re
 import subprocess
 import unittest
@@ -336,6 +338,39 @@ class ZshTest(ScriptTest):
         self.assertIn("skip: powerlevel10k needs Oh My Zsh", output)
         self.assertFalse((self.home / ".oh-my-zsh").exists())
         self.assertEqual([], self.calls("git clone"))
+
+    @macos_test
+    def test_login_shell(self):
+        self.assertIn("the login shell stays as it is", self.run_script("zsh"))
+        self.assertEqual([], self.calls("sudo"))
+        zsh = self.stand_ins / "zsh"
+        self.add_command("zsh", "")
+        self.run_script("zsh")
+        user = pwd.getpwuid(os.getuid()).pw_name
+        self.assertEqual(
+            [f'sudo sh -c echo "$1" >>/etc/shells sh {zsh}', f"sudo chsh -s {zsh} {user}"],
+            self.calls("sudo"),
+        )
+        # A shell that could not be added is not made the login shell.
+        self.add_command("sudo", "exit 1")
+        self.run_script("zsh", status=1)
+        self.assertEqual(1, len(self.calls("sudo chsh")))
+
+    @macos_test
+    def test_login_shell_that_is_set_already(self):
+        zsh = self.stand_ins / "zsh"
+        self.add_command("zsh", "")
+        script = self.repo / "zsh/install.py"
+        # The shell is listed, and then the account uses it as well.
+        shells = self.home / "shells"
+        shells.write_text(f"/bin/zsh\n{zsh}\n")
+        script.write_text(script.read_text().replace('"/etc/shells"', repr(str(shells))))
+        self.run_script("zsh")
+        (call,) = self.calls("sudo")
+        self.assertTrue(call.startswith("sudo chsh"))
+        script.write_text(script.read_text().replace("account.pw_shell", repr(str(zsh))))
+        self.assertIn(f"ok: the login shell is {zsh}", self.run_script("zsh"))
+        self.assertEqual([call], self.calls("sudo"))
 
     def test_p10k(self):
         self.run_script("zsh", "--p10k")

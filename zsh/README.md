@@ -13,7 +13,19 @@ Homebrew before Oh My Zsh. It installs powerlevel10k only with `--p10k`,
 because a machine with Oh My Posh never loads it. `python3 install.py` passes that
 option when `p10k` is named with `--with` or `--only`.
 
+On macOS the script also makes the zsh from Homebrew your login shell, because
+the one in macOS is usually older. That takes two changes, which `sudo` asks your
+password for. It adds the shell to `/etc/shells`, which lists the shells that an
+account can use, and then switches your account to it. A second run finds both
+done and doesn't ask.
+
 ```
+brew install zsh oh-my-posh
+
+# Use Homebrew's zsh as the login shell. "chsh -s /bin/zsh" goes back.
+echo "$(brew --prefix)/bin/zsh" | sudo tee -a /etc/shells
+chsh -s "$(brew --prefix)/bin/zsh"
+
 # Symlink rc files
 ln -Fis $(pwd)/zsh/zshrc ~/.zshrc
 

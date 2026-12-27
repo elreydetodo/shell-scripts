@@ -50,6 +50,7 @@ STAND_INS = {
     "gpgconf": "",
     "pinentry-mac": "",
     "scutil": "echo TestHost",
+    "sudo": "",
 }
 
 # The commands above that a dry run may call, because they only read.
