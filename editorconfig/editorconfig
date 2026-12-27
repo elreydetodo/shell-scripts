@@ -16,6 +16,10 @@ trim_trailing_whitespace = true
 [*.{cjs,css,html,js,json,jsonc,jsx,less,lua,mjs,sass,scss,ts,tsx,vim,yaml,yml}]
 indent_size = 2
 
+# Languages whose code commonly runs past 80 columns.
+[*.{java,kt,kts,py}]
+max_line_length = 100
+
 # Formats where wrapping a line changes what it means.
 [*.{json,jsonc,yaml,yml}]
 max_line_length = unset
@@ -30,7 +34,9 @@ trim_trailing_whitespace = false
 [{*.mk,GNUmakefile,Makefile,makefile}]
 indent_style = tab
 
-# gofmt indents with tabs and offers no option to do otherwise.
+# gofmt indents with tabs and offers no option to do otherwise. It doesn't wrap
+# lines, and Go has no fixed line length.
 [*.go]
 indent_style = tab
+max_line_length = unset
 tab_width = 4

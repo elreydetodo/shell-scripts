@@ -5,10 +5,19 @@ whitespace. Every editor reads the same file, so there is nothing to set up per
 editor. Neovim has supported it natively since 0.9. Sublime Text needs a
 package, so `EditorConfig` is listed in `Package Control.sublime-settings`.
 
-The defaults are four spaces, an 80 column line, and a trailing newline.
-Markdown wraps at 100 and keeps its trailing whitespace, because two trailing
-spaces is a hard line break in Markdown. JSON and YAML have no line limit. The
-web languages that settled on two spaces get two.
+The defaults are four spaces, an 80 column line, and a trailing newline. The web
+languages that settled on two spaces get two. Markdown keeps its trailing
+whitespace, because two trailing spaces is a hard line break in Markdown.
+
+The line lengths follow what is common for each language:
+
+- Go, JSON and YAML get no limit from this file.
+- Java, Kotlin, Markdown and Python get 100 columns.
+- Everything else gets 80, which is also the default of Prettier.
+
+Prettier takes its width from this file, so a higher number would reformat a web
+project that doesn't set its own. Where the file sets no limit, Prettier uses its
+default, and wraps JSON and YAML at 80.
 
 Two file types MUST use tabs. A Makefile recipe indented with spaces is a syntax
 error. `gofmt` uses tabs and has no flag to change it, because `-tabs` and
