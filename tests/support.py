@@ -6,7 +6,9 @@ would change the machine or need a network, so that nothing outside a temporary
 directory changes.
 """
 
+import contextlib
 import os
+import pty
 import shutil
 import subprocess
 import sys
@@ -24,7 +26,13 @@ STAND_INS = {
     "brew": """
         for last; do :; done
         case $1 in
-            list) grep -qx -- "$last" "$STAND_INS/installed" ;;
+            list)
+                if [ "$last" = -1 ]; then
+                    cat "$STAND_INS/installed"
+                else
+                    grep -qx -- "$last" "$STAND_INS/installed"
+                fi
+                ;;
             install)
                 shift
                 for name; do
@@ -88,14 +96,7 @@ class ScriptTest(unittest.TestCase):
         """
         result = subprocess.run(
             [sys.executable, str(self.repo / directory / "install.py"), *arguments],
-            env={
-                "HOME": str(self.home),
-                "PATH": f"{self.stand_ins}:{SYSTEM_PATH}",
-                # Apple's Python would keep its bytecode in the home directory.
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "STAND_INS": str(self.stand_ins),
-                **environment,
-            },
+            env=self.environment(**environment),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -103,6 +104,45 @@ class ScriptTest(unittest.TestCase):
         )
         self.assertEqual(status, result.returncode, result.stdout)
         return result.stdout
+
+    def run_in_terminal(self, directory, prompt, keys, *arguments):
+        """Runs an install script in a terminal, and types keys at the prompt.
+
+        Another key and Enter are typed before the script starts, which must
+        have no effect. Checks that the script succeeds, and returns everything
+        the terminal received.
+        """
+        ours, theirs = pty.openpty()
+        self.addCleanup(os.close, ours)
+        os.write(ours, b" \n")
+        process = subprocess.Popen(
+            [sys.executable, str(self.repo / directory / "install.py"), *arguments],
+            env=self.environment(TERM="xterm"),
+            stdin=theirs,
+            stdout=theirs,
+            stderr=theirs,
+        )
+        os.close(theirs)
+        output = ""
+        with contextlib.suppress(OSError):  # Linux reports the end as an error.
+            while data := os.read(ours, 4096):
+                output += data.decode()
+                if keys and prompt in output:
+                    os.write(ours, keys.encode())
+                    keys = ""
+        self.assertEqual(0, process.wait(), output)
+        return output
+
+    def environment(self, **extra):
+        """Returns the environment that a script runs in."""
+        return {
+            "HOME": str(self.home),
+            "PATH": f"{self.stand_ins}:{SYSTEM_PATH}",
+            # Apple's Python would keep its bytecode in the home directory.
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "STAND_INS": str(self.stand_ins),
+            **extra,
+        }
 
     def calls(self, prefix=""):
         """Returns the calls of the stand-ins that start with prefix, in order."""

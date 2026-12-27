@@ -41,8 +41,9 @@ installed by hand. Without Homebrew, a script says so and carries on.
 
 These scripts run by default, in this order:
 
-- `python3 brew/install.py` installs Homebrew and the packages in its lists. macOS
-  only. See [brew/README.md](brew/README.md).
+- `python3 brew/install.py` installs Homebrew and the packages in its lists, and
+  asks which development tools to add. macOS only. See
+  [brew/README.md](brew/README.md).
 - `python3 java/install.py` links the JDKs from Homebrew to where macOS looks for
   them. macOS only. See [java/README.md](java/README.md).
 - `python3 zsh/install.py` links `~/.zshrc` and installs Oh My Zsh. See

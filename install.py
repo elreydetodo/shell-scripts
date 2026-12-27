@@ -31,7 +31,7 @@ class Item(NamedTuple):
 # script, except p10k, which is an option of zsh/install.py. An optional item
 # runs only when --with or --only selects it.
 ITEMS = {
-    "brew": Item("Install Homebrew and the packages in its lists", macos_only=True),
+    "brew": Item("Install Homebrew and its packages, and ask which tools to add", macos_only=True),
     "java": Item("Link the JDKs from Homebrew to where macOS looks for them", macos_only=True),
     "zsh": Item("Link ~/.zshrc and install Oh My Zsh"),
     "p10k": Item("Install powerlevel10k, the fallback prompt, with zsh", optional=True),

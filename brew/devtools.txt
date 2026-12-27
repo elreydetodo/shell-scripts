@@ -1,13 +1,24 @@
-claude-code@latest
-docker-desktop
-dos2unix
-fnm
-gh
-go
-jetbrains-toolbox
-jq
-mycli
-mysql-client
-openjdk
-openjdk@25
-shellcheck
+# Development tools. brew/install.py asks which of these to install. Each line is
+# a package and a description, which the question shows.
+
+ansible             Configure and deploy to servers over SSH
+claude-code@latest  Anthropic's coding agent for the terminal
+datamash            Statistics and grouping for columns of text
+docker-desktop      Containers, with a desktop app
+dos2unix            Convert line endings between DOS and Unix
+fnm                 Install and switch between Node.js versions
+gh                  GitHub from the command line
+go                  The Go programming language
+jetbrains-toolbox   Install and update JetBrains IDEs
+jq                  Query and edit JSON
+libxslt             XSLT processor, with xsltproc
+mycli               MySQL client with completion and highlighting
+mysql-client        The standard mysql and mysqldump commands
+openjdk             Java, the latest release
+openjdk@25          Java, the current long-term support release
+pandoc              Convert documents between markup formats
+poppler             PDF tools, such as pdftotext
+shellcheck          Find mistakes in shell scripts
+typst               Typeset documents from markup
+uv                  Python packages, projects and versions
+yamllint            Check YAML files

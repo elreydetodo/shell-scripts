@@ -174,6 +174,39 @@ class BrewTest(ScriptTest):
         self.run_script("brew", "--only", "leaves,extras", status=1)
         self.assertEqual(2, len(self.calls("brew install")))
 
+    def choose_devtools(self, keys):
+        """Runs the script and types keys at its list of development tools."""
+        return self.run_in_terminal("brew", "Escape cancels", keys, "--only", "devtools")
+
+    def test_chosen_devtools_are_installed(self):
+        self.choose_devtools(" \n")
+        self.assertEqual(["brew install ansible"], self.calls("brew install"))
+        (self.stand_ins / "log").write_text("")
+        (self.stand_ins / "installed").write_text("ansible\n")
+        down = "\x1bOB"
+        # The first row is installed already, so checking it has no effect.
+        output = self.choose_devtools(f" {down} {down}{down} \n")
+        self.assertIn("installed", output)
+        self.assertEqual(
+            ["brew install claude-code@latest docker-desktop"], self.calls("brew install")
+        )
+
+    def test_no_devtools_are_installed_unasked(self):
+        self.assertIn("no development tools chosen", self.choose_devtools("\n"))
+        self.assertIn("no development tools chosen", self.choose_devtools(" \x1b"))
+        self.assertIn("there is no terminal", self.run_script("brew", "--only", "devtools"))
+        output = self.run_script("brew", "--only", "devtools", "--dry-run")
+        self.assertIn("would ask which to install: ansible, claude-code@latest, ", output)
+        self.assertEqual([], self.calls("brew install"))
+
+    def test_nothing_to_ask(self):
+        lines = (self.repo / "brew/devtools.txt").read_text().splitlines()
+        names = [line.split()[0] for line in lines if line and line[0] != "#"]
+        self.assertEqual(sorted(names), names)
+        (self.stand_ins / "installed").write_text("\n".join(names))
+        output = self.run_script("brew", "--only", "devtools")
+        self.assertIn("every development tool is installed", output)
+
     def test_new_machine(self):
         # Hide the Homebrew of the machine that runs the test, and have the
         # Homebrew installer put the stand-in back.
