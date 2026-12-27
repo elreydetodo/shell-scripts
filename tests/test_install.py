@@ -2,9 +2,10 @@
 
 import json
 import re
+import subprocess
 import unittest
 
-from support import READ_ONLY, ScriptTest, macos_test
+from support import READ_ONLY, SYSTEM_PATH, ScriptTest, macos_test
 
 BACKUP = re.compile(r"-\d{8}[a-z]?$")
 
@@ -92,7 +93,7 @@ class SelectionTest(ScriptTest):
 
     def test_default(self):
         self.assertEqual(
-            ["brew", "zsh", "gpg", "git", "editorconfig", "tmux", "nvim", "sublime"]
+            ["brew", "java", "zsh", "gpg", "git", "editorconfig", "tmux", "nvim", "sublime"]
             + ["iterm2", "macos", "hammerspoon"],
             self.selected(),
         )
@@ -117,9 +118,9 @@ class SelectionTest(ScriptTest):
 
     def test_list(self):
         lines = self.run_script(".", "--list").splitlines()
-        self.assertEqual(15, len(lines))
+        self.assertEqual(16, len(lines))
         self.assertRegex(lines[0], r"^brew +Install Homebrew .*\(macOS only\)$")
-        self.assertRegex(lines[2], r"^p10k .*\(off by default\)$")
+        self.assertRegex(lines[3], r"^p10k .*\(off by default\)$")
         self.assertEqual([], self.calls())
 
     def test_unknown_names(self):
@@ -303,6 +304,67 @@ class ZshTest(ScriptTest):
         self.run_script("zsh", "--p10k")
         (call,) = self.calls("git clone")
         self.assertTrue(call.endswith(f"{self.home}/.oh-my-zsh/custom/themes/powerlevel10k"))
+
+
+@macos_test
+class JavaTest(ScriptTest):
+    """The links to the JDKs, and the JDK of a project."""
+
+    # Prints JAVA_HOME after each step. The function stands in for the command.
+    PROJECT_SCRIPT = """
+        /usr/libexec/java_home() { [[ "$*" == "-F -v 25" ]] && print /jdk-25 }
+        source "$1"
+        show() { print "$1: ${JAVA_HOME-unset}" }
+        cd project/src; show project
+        zsh -fc 'cd /; source "$1"; print "nested: ${JAVA_HOME-unset}"' - "$1"
+        cd ../..; show outside
+        cd missing; show missing
+        JAVA_HOME=/mine; cd ..; show mine
+        mkdir deleted; cd deleted; rmdir ../deleted
+        zsh -fc 'source "$1"; print "deleted: ${JAVA_HOME-unset}"' - "$1"
+    """
+
+    def test_each_jdk_is_linked_once(self):
+        opt = self.stand_ins.parent / "opt"
+        for formula in ("openjdk", "openjdk@25"):
+            (opt / formula / "libexec/openjdk.jdk").mkdir(parents=True)
+        (opt / "openjdk@27").symlink_to(opt / "openjdk")
+        self.run_script("java")
+        jvms = self.home / "Library/Java/JavaVirtualMachines"
+        self.assertEqual(
+            {
+                "openjdk.jdk": opt / "openjdk/libexec/openjdk.jdk",
+                "openjdk-25.jdk": opt / "openjdk@25/libexec/openjdk.jdk",
+            },
+            {link.name: link.readlink() for link in jvms.iterdir()},
+        )
+
+    def test_no_jdk(self):
+        self.assertIn("skip: Homebrew has not installed a JDK", self.run_script("java"))
+
+    def test_project_version(self):
+        for name, version in (("project", "25"), ("missing", "99")):
+            (self.home / name / "src").mkdir(parents=True)
+            (self.home / name / ".java-version").write_text(f"{version}\n")
+        script = self.home / "script.zsh"
+        script.write_text(self.PROJECT_SCRIPT)
+        result = subprocess.run(
+            ["/bin/zsh", "-f", script, self.repo / "zsh/java-functions.sh"],
+            cwd=self.home,
+            env={"PATH": SYSTEM_PATH},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(
+            ["project: /jdk-25", "nested: unset", "outside: unset", "missing: unset", "mine: /mine"]
+            + ["deleted: unset"],
+            result.stdout.splitlines(),
+        )
+        self.assertEqual(
+            f"There is no JDK 99, which {self.home}/missing/.java-version asks for.\n",
+            result.stderr,
+        )
 
 
 class OtherScriptTest(ScriptTest):

@@ -34,15 +34,17 @@ The scripts need Python 3.9 or later. On macOS it comes with Apple's Command
 Line Tools, which also provide the `git` that makes the clone. Where they are
 missing, `xcode-select --install` installs them.
 
-A script also installs its tool with Homebrew, when Homebrew is there and the
-tool is not. It leaves an app that is already in `/Applications` or
+Most scripts also install their tool with Homebrew, when Homebrew is there and
+the tool is not. They leave an app that is already in `/Applications` or
 `~/Applications` alone, because Homebrew refuses to install over an app
-installed by hand. Without Homebrew, the script says so and carries on.
+installed by hand. Without Homebrew, a script says so and carries on.
 
 These scripts run by default, in this order:
 
 - `python3 brew/install.py` installs Homebrew and the packages in its lists. macOS
   only. See [brew/README.md](brew/README.md).
+- `python3 java/install.py` links the JDKs from Homebrew to where macOS looks for
+  them. macOS only. See [java/README.md](java/README.md).
 - `python3 zsh/install.py` links `~/.zshrc` and installs Oh My Zsh. See
   [zsh/README.md](zsh/README.md).
 - `python3 gpg/install.py` points gpg-agent at the macOS passphrase dialog. macOS

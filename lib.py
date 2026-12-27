@@ -167,7 +167,7 @@ class Installer:
         return None
 
     def link(self, target, path):
-        """Links path to target, which is in the repository.
+        """Links path to target.
 
         A link that already leads to target is left alone. A link to anything
         else in the repository is replaced without a backup, even a dangling

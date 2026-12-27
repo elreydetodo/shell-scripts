@@ -17,7 +17,6 @@ if [[ -n "${HOMEBREW_PREFIX}" ]]; then
 fi
 HOMEBREW_PATHS+=(
     "${HOME}/.bin"
-    "${HOME}/.jenv/shims"
     "${HOME}/.local/bin"
     "${HOME}/go/bin"
 )

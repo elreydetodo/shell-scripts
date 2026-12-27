@@ -150,6 +150,7 @@ fi
 
 # Load remaining configuration.
 [[ -r "$basedir/exports-configuration.sh" ]] && source "$basedir/exports-configuration.sh"
+[[ -r "$basedir/java-functions.sh" ]] && source "$basedir/java-functions.sh"
 [[ -r "$basedir/rotate-ssh-functions.sh" ]] && source "$basedir/rotate-ssh-functions.sh"
 
 [[ -e ~/.zsh-local-extras-late.sh ]] && source ~/.zsh-local-extras-late.sh

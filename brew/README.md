@@ -16,7 +16,8 @@ The packages come in five lists:
 
 A tool with a directory of its own, such as tmux or Hammerspoon, is not in these
 lists. The script in its directory installs it. `zsh/install.py` also installs
-the Oh My Posh prompt and the Meslo Nerd Font.
+the Oh My Posh prompt and the Meslo Nerd Font. Java is the exception.
+`brew/devtools.txt` has the JDKs, and `java/install.py` only links them.
 
 `brew/install.py` installs Homebrew when it is missing, and then every list. Use
 `--only` to install some of them, as in

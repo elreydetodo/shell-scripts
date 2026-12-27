@@ -32,6 +32,7 @@ class Item(NamedTuple):
 # runs only when --with or --only selects it.
 ITEMS = {
     "brew": Item("Install Homebrew and the packages in its lists", macos_only=True),
+    "java": Item("Link the JDKs from Homebrew to where macOS looks for them", macos_only=True),
     "zsh": Item("Link ~/.zshrc and install Oh My Zsh"),
     "p10k": Item("Install powerlevel10k, the fallback prompt, with zsh", optional=True),
     "gpg": Item("Point gpg-agent at the macOS passphrase dialog", macos_only=True),

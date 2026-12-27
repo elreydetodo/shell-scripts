@@ -4,10 +4,10 @@ dos2unix
 fnm
 gh
 go
-jenv
 jetbrains-toolbox
 jq
 mycli
 mysql-client
 openjdk
+openjdk@25
 shellcheck
