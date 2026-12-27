@@ -24,8 +24,11 @@ leave the rest as they are.
 - `install.sh`, `lib.sh` and each directory's `install.sh` run under `sh`. Keep them free of bash and
   zsh features, and run `shellcheck -s sh` on any you change.
 - A script MUST be safe to run again, and `--dry-run` MUST NOT change anything.
-- Test with `--dry-run` first. `INSTALL_ROOT=<empty directory>` redirects the links, but a run would
-  still install Homebrew packages, change macOS settings, restart `gpg-agent` and write `git/host`.
+- Run the tests with `python3 -m unittest discover tests`. They touch nothing outside a temporary
+  directory. Run them under `/usr/bin/python3` too, the oldest Python the repository supports.
+- Try a change by hand with `--dry-run` first. `INSTALL_ROOT=<empty directory>` redirects the links,
+  but a run would still install Homebrew packages, change macOS settings, restart `gpg-agent` and
+  write `git/host`.
 - Never install from a worktree. The links in the home directory would lead into it, and they would
   break when it is removed.
 - Update the README that describes a script in the same commit as the script.
