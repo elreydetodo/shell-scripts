@@ -4,11 +4,11 @@ This repository contains all of my basic shell and software configuration
 scripts. My goal is to facilitate rapid system setup and configuration
 consistency across every computer I use and support.
 
-Nothing in this repository is specific to me except the `git/host-<name>`
-files, which hold the name, email address and GPG key that git signs commits
-with on each of my machines. Everything else is shared. On any other machine,
-`git/install.sh` writes an identity from the account and its GPG key instead,
-and the rest applies unmodified.
+Nothing in this repository is specific to one person except the
+`git/host-<name>` files, which hold the name, email address and GPG key that git
+signs commits with on one machine each. Most of them are mine. Everything else
+is shared. On any other machine, `git/install.sh` writes an identity from the
+account and its GPG key instead, and the rest applies unmodified.
 
 Anyone can clone this repo, run the install script, and get up and running
 within 5 minutes (estimated). The clone does not have to live in

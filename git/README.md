@@ -14,7 +14,7 @@ ln -s $(pwd)/git ~/.config/git
 `commit.gpgsign = false` there to skip commit signing entirely, and see
 [gpg/README.md](../gpg/README.md) to find your signing key's ID.
 
-Each of Martin's machines has its own signing key, so each has its own
+Each machine has its own signing key, so each one we track has its own
 `host-<name>` file, named for the machine's short host name. On macOS that is
 the local host name, as `scutil --get LocalHostName` prints it. Elsewhere it is
 the first label of `uname -n`. `git/install.sh` links the gitignored `git/host`
