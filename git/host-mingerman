@@ -1,10 +1,10 @@
-; Mark's git identity on cubulus. git/config includes git/host, and on the
-; machine whose short host name is cubulus, git/install.sh links git/host to
-; this file.
+; Mark's git identity. git/config includes git/host, and git/install.sh links
+; git/host to this file on the machine whose short host name ends this file's
+; name.
 ;
-; signingkey names the signing subkey by its long key ID. The trailing "!" pins
-; gpg to exactly that subkey rather than letting it choose. To list the keys on
-; a machine:
+; signingkey names the signing subkey by fingerprint. The trailing "!" pins gpg
+; to exactly that subkey rather than letting it choose. To list the keys on a
+; machine:
 ;
 ;     gpg --list-secret-keys --keyid-format=long --with-subkey-fingerprint
 ;
