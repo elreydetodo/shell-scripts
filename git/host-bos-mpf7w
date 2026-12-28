@@ -1,0 +1,13 @@
+; This machine's git identity, written by git/install.py because
+; git/host-bos-mpf7w does not exist. It is gitignored, and git/install.py
+; never overwrites it, so edit it in place. To track it instead, move it
+; to git/host-bos-mpf7w.
+;
+; useConfigOnly makes git refuse to commit without user.email, rather
+; than make one up from the login and host name.
+
+[user]
+    name = "Martin Meyer"
+    email = mmeyer@akamai.com
+    useConfigOnly = true
+    signingkey = 193D8FAAAE461BA4!
