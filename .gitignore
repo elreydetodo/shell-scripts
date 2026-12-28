@@ -16,7 +16,9 @@ git/work-identity
 .vscode/
 
 # Local settings of agents and tools.
+.claude/scratch
 .claude/settings.local.json
+.claude/worktrees
 
 # Python bytecode.
 __pycache__/
